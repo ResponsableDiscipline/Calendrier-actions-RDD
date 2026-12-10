@@ -2005,13 +2005,53 @@
 
   // ---------- liens de connexion ----------
   // Sur claude.ai : capacité "db" (partagée entre tous les visiteurs).
-  // En dehors de claude.ai (GitHub Pages, Netlify, fichier local...) : repli
-  // automatique sur le stockage local du navigateur (localStorage), propre à
-  // chaque appareil/navigateur, pour que la case "infos de connexion" reste
-  // utilisable une fois le fichier déployé hors de Claude.
+  // En dehors de claude.ai (GitHub Pages, Netlify, fichier local...) : repli sur
+  // le stockage local du navigateur (localStorage), pré-rempli au départ avec un
+  // instantané des infos saisies sur la page claude.ai au moment de l'export
+  // (SEED_LINKS ci-dessous), puis surchargé par les modifications faites
+  // localement dans ce navigateur, le cas échéant.
+  var SEED_LINKS = {
+  "demifond-2026-12-02": {
+    "url": "https://teams.microsoft.com/meet/3346303432953331?p=6K8BRH3bFMYBMgYiyc",
+    "updatedAt": "2026-11-24T00:00:00.000Z"
+  },
+  "disque-2026-12-09": {
+    "text": "CONNEXION TEAMS \nRéunion Microsoft Teams \nhttps://teams.microsoft.com/meet/3982916195345331?p=cOYH2p2PV1P04xZtw8\nNuméro : \n398 291 619 534 533 1 \nCode : \nQ8LU7NT6",
+    "updatedAt": "2026-12-08T14:55:39.187Z"
+  },
+  "marche-2026-12-16": {
+    "text": "Lien pour vous inscrire au webinaire : \nhttps://events.teams.microsoft.com/event/a11f5a1b-ab56-40c4-8272-143f61a8c0d7@d2ad908b-ecbf-4085-b704-a43b94c05a35",
+    "updatedAt": "2026-12-08T14:58:47.620Z"
+  },
+  "sprinthaiesrelais-2026-12-17": {
+    "text": "Pour ce nouveau webinaire, nous allons nous intéresser à l’observation technique en sprint : définir les critères d’efficacité d’une foulée de sprinter et ainsi pouvoir donner des intentions justes aux athlètes.\nJe vous propose donc une présentation, par des entraîneurs d’athlètes de niveau international, des observables qu’ils utilisent et leur traduction en intensions à donner aux athlètes.\nIls se prêteront à cet exercice en définissant ce qu’ils observent au départ et sur une foulée à pleine vitesse. Viendra ensuite un temps d’échange et de questions.\n\n\nVoici le lien pour l'inscription : \n\nhttps://events.teams.microsoft.com/event/59a92df3-3da7-4d33-a326-ed4825bef49f@d2ad908b-ecbf-4085-b704-a43b94c05a35?source=copyLinkLegacyShareEventDialog",
+    "updatedAt": "2026-12-10T09:09:08.874Z"
+  },
+  "triplelongueur-2026-12-14": {
+    "text": "Ordre du jour :\n-Point d’actualités\n-Le suivi médical, le sommeil et l’alimentation de l’athlète par Jean-Baptiste COUDERC (médecin FFA)\n-Questions diverses.\n \nCordialement.\n \nVisio Triple / Longueur | Réunion-Joindre | Microsoft Teams\n \nRéunion Microsoft Teams\nRejoindre : https://teams.microsoft.com/meet/3145915780983986?p=pyYD4VkbMQEieCAi3t\nNuméro de réunion : 314 591 578 098 398 6\nCode secret : JU3QV6hv",
+    "updatedAt": "2026-12-08T14:56:05.806325Z"
+  }
+};
+
   function makeLocalDb(){
     var PREFIX = "rdd_calendrier_liens_webinaires:";
     function safeParse(raw){ try { return JSON.parse(raw); } catch(e){ return null; } }
+    function readAll(){
+      var merged = {};
+      for (var k in SEED_LINKS){ if (Object.prototype.hasOwnProperty.call(SEED_LINKS, k)) merged[k] = SEED_LINKS[k]; }
+      try {
+        for (var i=0; i<localStorage.length; i++){
+          var key = localStorage.key(i);
+          if (key && key.indexOf(PREFIX) === 0){
+            var id = key.slice(PREFIX.length);
+            var data = safeParse(localStorage.getItem(key));
+            if (data && data.__deleted){ delete merged[id]; }
+            else if (data){ merged[id] = data; }
+          }
+        }
+      } catch(e){}
+      return merged;
+    }
     return {
       collection: function(){
         return {
@@ -2023,23 +2063,19 @@
                 return Promise.resolve();
               },
               delete: function(){
-                try { localStorage.removeItem(key); } catch(e){}
+                try { localStorage.setItem(key, JSON.stringify({ __deleted: true })); } catch(e){}
                 return Promise.resolve();
               }
             };
           },
           onSnapshot: function(cb){
+            var all = readAll();
             var docs = [];
-            try {
-              for (var i=0; i<localStorage.length; i++){
-                var k = localStorage.key(i);
-                if (k && k.indexOf(PREFIX) === 0){
-                  var id = k.slice(PREFIX.length);
-                  var data = safeParse(localStorage.getItem(k));
-                  docs.push({ id: id, exists: !!data, data: (function(d){ return function(){ return d; }; })(data) });
-                }
+            for (var id in all){
+              if (Object.prototype.hasOwnProperty.call(all, id)){
+                docs.push({ id: id, exists: true, data: (function(d){ return function(){ return d; }; })(all[id]) });
               }
-            } catch(e){}
+            }
             cb({ docs: docs });
           }
         };
