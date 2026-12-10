@@ -127,6 +127,22 @@
   .f-pill.all{color:var(--ink); font-weight:700}
   .f-pill:hover{opacity:1}
 
+  .view-toggle-row{margin-top:.3rem}
+  .view-toggle-btn{
+    font-size:.8rem; font-weight:700; letter-spacing:.02em;
+    background:var(--surface); color:var(--muted); border:1.5px solid var(--line);
+    border-radius:999px; padding:.55rem 1rem; cursor:pointer;
+    transition:background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .view-toggle-btn:hover{border-color:var(--accent); color:var(--ink)}
+  .view-toggle-btn[aria-pressed="true"]{background:var(--navy); color:#fff; border-color:var(--navy)}
+
+  .agenda-month-heading{
+    font-family:'Space Grotesk',sans-serif; font-size:1rem; font-weight:700; color:var(--ink);
+    margin:1.1rem 0 .5rem; padding-top:.6rem; border-top:2px solid var(--accent);
+  }
+  .agenda-month-heading:first-child{margin-top:0; padding-top:0; border-top:none}
+
   /* ---------- calendar card ---------- */
   .cal-card{
     background:var(--surface); border:1px solid var(--line); border-radius:18px;
@@ -311,9 +327,12 @@
       <p class="filter-label">Types d'action</p>
       <div class="pill-row" id="typeFilters"></div>
     </div>
+    <div class="view-toggle-row">
+      <button class="view-toggle-btn" id="yearViewBtn" type="button" aria-pressed="false">Voir toutes les actions correspondantes (année)</button>
+    </div>
   </section>
 
-  <section>
+  <section id="calendarSection">
     <div class="cal-card">
       <div class="cal-head">
         <h2 class="cal-month disp" id="calMonthLabel"></h2>
@@ -1641,7 +1660,8 @@
   var clampedKey = Math.min(Math.max(currentKey, minKey), maxKey);
   var state = {
     y: Math.floor(clampedKey/12), m: (clampedKey % 12) + 1,
-    selectedDate: null // "YYYY-M-D" string
+    selectedDate: null, // "YYYY-M-D" string
+    yearView: false
   };
 
   function filtered(){
@@ -1924,6 +1944,32 @@
     var listEl = document.getElementById("agendaList");
     var clearBtn = document.getElementById("clearDayBtn");
 
+    if (state.yearView){
+      clearBtn.hidden = true;
+      var allFiltered = filtered().filter(function(a){ return a.valid; })
+        .sort(function(a,b){ return a.sort.localeCompare(b.sort) || a.discipline.localeCompare(b.discipline); });
+      titleEl.textContent = "Toutes les actions correspondantes";
+      if (!allFiltered.length){
+        var msgY = activeDisciplines.size === 0
+          ? "Sélectionnez une ou plusieurs disciplines ci-dessus pour afficher leur programme."
+          : "Aucune action ne correspond aux filtres actuels.";
+        listEl.innerHTML = '<div class="agenda-empty">' + msgY + '</div>';
+        return;
+      }
+      var htmlY = "", curKeyY = null;
+      allFiltered.forEach(function(ev){
+        var kY = ev.y*12 + ev.m;
+        if (kY !== curKeyY){
+          curKeyY = kY;
+          htmlY += '<div class="agenda-month-heading">' + MONTH_NAMES[ev.m-1] + " " + ev.y + '</div>';
+        }
+        htmlY += agendaItemHtml(ev);
+      });
+      listEl.innerHTML = htmlY;
+      populateLinkRows();
+      return;
+    }
+
     var evts;
     if (state.selectedDate){
       var parts = state.selectedDate.split("-");
@@ -1967,9 +2013,17 @@
     }).join("");
   }
 
+  function renderViewToggle(){
+    var btn = document.getElementById("yearViewBtn");
+    btn.setAttribute("aria-pressed", state.yearView ? "true" : "false");
+    btn.textContent = state.yearView ? "Revenir au calendrier mensuel" : "Voir toutes les actions correspondantes (année)";
+    document.getElementById("calendarSection").hidden = state.yearView;
+  }
+
   function renderAll(){
     renderDisciplineFilters();
     renderTypeFilters();
+    renderViewToggle();
     renderMonthScroller();
     renderCalendar();
     renderAgenda();
@@ -1996,6 +2050,11 @@
     state.selectedDate = null;
     renderCalendarSelectionOnly();
     renderAgenda();
+  });
+  document.getElementById("yearViewBtn").addEventListener("click", function(){
+    state.yearView = !state.yearView;
+    state.selectedDate = null;
+    renderAll();
   });
 
   document.getElementById("footerMaj").textContent = DATA.maj_source;
